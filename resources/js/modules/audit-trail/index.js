@@ -275,8 +275,9 @@ function renderRows(rows) {
         return;
     }
 
+    const newestFirst = [...rows].sort((a, b) => whenSortValue(b.created_at) - whenSortValue(a.created_at));
     auditTable.clear();
-    rows.forEach((row) => auditTable.row.add(buildRowData(row)));
+    newestFirst.forEach((row) => auditTable.row.add(buildRowData(row)));
     auditTable.draw();
 }
 
@@ -306,7 +307,7 @@ async function initializeTable(tableElement) {
             pageLength: nextMode === 'mobile' ? 8 : 25,
             scrollX: nextMode !== 'mobile',
             scrollCollapse: nextMode !== 'mobile',
-            order: [],
+            order: nextMode === 'mobile' ? [[0, 'desc']] : [[4, 'desc']],
         }),
     );
 }
@@ -341,7 +342,12 @@ function bindViewportListener(tableElement) {
 function buildColumns(mode) {
     if (mode === 'mobile') {
         return [
-            { title: 'Event', className: 'dt-col-mobile-summary', orderable: false },
+            {
+                title: 'Event',
+                className: 'dt-col-mobile-summary',
+                orderable: true,
+                render: renderSortableCell,
+            },
             { title: 'Actions', orderable: false, searchable: false, className: 'dt-col-actions dt-col-mobile-actions' },
         ];
     }
@@ -351,9 +357,26 @@ function buildColumns(mode) {
         { title: 'Category', className: 'dt-col-category', orderable: false },
         { title: 'Action', className: 'dt-col-nowrap', orderable: false },
         { title: 'Subject', className: 'dt-col-name', orderable: false },
-        { title: 'When', className: 'dt-col-nowrap', orderable: false },
+        {
+            title: 'When',
+            className: 'dt-col-nowrap',
+            orderable: true,
+            render: renderSortableCell,
+        },
         { title: 'Actions', orderable: false, searchable: false, className: 'dt-col-actions' },
     ];
+}
+
+function renderSortableCell(cell, type) {
+    if (cell && typeof cell === 'object') {
+        return type === 'sort' || type === 'type' ? cell.sort : cell.display;
+    }
+
+    return cell ?? '';
+}
+
+function whenSortValue(value) {
+    return parseDate(value)?.getTime() ?? 0;
 }
 
 function buildRowData(row) {
@@ -365,7 +388,9 @@ function buildRowData(row) {
     if (auditTableMode === 'mobile') {
         const actorTitle = escapeHtml(row.actor_name || row.actor_email || 'System');
         return [
-            `<div class="admin-table-mobile-card audit-mobile-card">
+            {
+                sort: whenSortValue(row.created_at),
+                display: `<div class="admin-table-mobile-card audit-mobile-card">
                 <div class="admin-table-mobile-title-row">
                     <div class="flex min-w-0 items-center gap-3">
                         ${renderActorAvatar(row)}
@@ -384,6 +409,7 @@ function buildRowData(row) {
                     <p title="${subject}"><span>Subject:</span> ${subject}</p>
                 </div>
             </div>`,
+            },
             renderActions(row),
         ];
     }
@@ -396,7 +422,10 @@ function buildRowData(row) {
             <p class="font-medium text-slate-800 truncate" title="${description}">${description}</p>
             <p class="text-xs text-slate-500 truncate">${subject}</p>
         </div>`,
-        `<span class="audit-when" title="${escapeHtml(whenAbsolute)}">${escapeHtml(whenRelative)}</span>`,
+        {
+            sort: whenSortValue(row.created_at),
+            display: `<span class="audit-when" title="${escapeHtml(whenAbsolute)}">${escapeHtml(whenRelative)}</span>`,
+        },
         renderActions(row),
     ];
 }
